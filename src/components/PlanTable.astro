@@ -1,0 +1,41 @@
+---
+import { PERIODS, type Plan } from '../lib/airports';
+import { yuan } from '../lib/format';
+
+interface Props {
+  plans: Plan[];
+  brand: string;
+  updated: string;
+}
+const { plans, brand, updated } = Astro.props;
+const periods = PERIODS.filter((p) => plans.some((pl) => pl.prices[p] !== undefined));
+---
+
+<div class="table-scroll">
+  <table>
+    <caption>{brand}周期套餐价格（人民币，未使用优惠码的原价；资料核对日期 {updated}）</caption>
+    <thead>
+      <tr>
+        <th scope="col">套餐</th>
+        <th scope="col" class="num">每月流量</th>
+        {periods.map((p) => <th scope="col" class="num">{p}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        plans.map((pl) => (
+          <tr>
+            <th scope="row">
+              {pl.name}
+              {pl.note && <small style="display:block;font-weight:400;color:var(--muted)">{pl.note}</small>}
+            </th>
+            <td class="num">{pl.traffic.replace('/月', '') || '—'}</td>
+            {periods.map((p) => (
+              <td class="num">{pl.prices[p] !== undefined ? yuan(pl.prices[p]) : '—'}</td>
+            ))}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,130 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import FaqList from '../../components/FaqList.astro';
+import { getGuides, guideUrl, ymd, type Guide } from '../../lib/guides';
+import { articleLd, faqLd } from '../../lib/seo';
+import { cnDate } from '../../lib/format';
+
+export async function getStaticPaths() {
+  const guides = await getGuides();
+  return guides.map((g) => ({ params: { slug: g.id }, props: { g } }));
+}
+
+interface Props {
+  g: Guide;
+}
+const { g } = Astro.props;
+const { Content, headings } = await render(g);
+const guides = await getGuides();
+const idx = guides.findIndex((x) => x.id === g.id);
+const prev = guides[idx - 1];
+const next = guides[idx + 1];
+const sameTopic = guides.filter((x) => x.id !== g.id && x.data.topic === g.data.topic).slice(0, 4);
+const published = ymd(g.data.pubDate);
+const modified = ymd(g.data.updatedDate ?? g.data.pubDate);
+const toc = headings.filter((h) => h.depth === 2);
+const path = guideUrl(g);
+---
+
+<Base
+  title={g.data.title}
+  description={g.data.description}
+  ogType="article"
+  published={published}
+  modified={modified}
+  crumbs={[
+    { name: '知识百科', href: '/wiki/' },
+    { name: g.data.short, href: path },
+  ]}
+  jsonLd={[
+    articleLd({ path, headline: g.data.title, description: g.data.description, published, modified, section: g.data.topic }),
+    ...(g.data.faqs.length ? [faqLd(g.data.faqs)] : []),
+  ]}
+>
+  <article class="card prose">
+    <h1>{g.data.title}</h1>
+    <p class="meta">
+      <span>分类：{g.data.topic}</span>
+      <span>更新：<time datetime={modified}>{cnDate(modified)}</time></span>
+      <span>作者：魔法上网编辑部</span>
+    </p>
+    <p class="lead">{g.data.description}</p>
+
+    {
+      toc.length > 2 && (
+        <nav class="toc" aria-label="本文目录">
+          <p class="toc-title">本文目录</p>
+          <ol>
+            {toc.map((h) => (
+              <li>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )
+    }
+
+    <Content />
+
+    {
+      g.data.faqs.length > 0 && (
+        <section>
+          <h2 id="faq">常见问题</h2>
+          <FaqList faqs={g.data.faqs} />
+        </section>
+      )
+    }
+
+    <p class="note" style="margin-top:18px">
+      本文为通用知识介绍，不针对任何具体品牌。请遵守您所在国家和地区的法律法规，合理、合法地使用网络服务。
+    </p>
+  </article>
+
+  <section class="card">
+    {
+      sameTopic.length > 0 && (
+        <>
+          <h2 class="section-title">同主题文章</h2>
+          <ul class="post-grid" style="margin-bottom:16px">
+            {sameTopic.map((x) => (
+              <li>
+                <a class="post" href={guideUrl(x)}>
+                  <b>{x.data.title}</b>
+                  <span>{x.data.description}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )
+    }
+    <nav class="pager" aria-label="上一篇 / 下一篇">
+      {
+        prev ? (
+          <a href={guideUrl(prev)}>
+            <small>上一篇</small>
+            {prev.data.short}
+          </a>
+        ) : (
+          <a href="/wiki/">
+            <small>返回</small>知识百科目录
+          </a>
+        )
+      }
+      {
+        next ? (
+          <a href={guideUrl(next)}>
+            <small>下一篇</small>
+            {next.data.short}
+          </a>
+        ) : (
+          <a href="/tools/">
+            <small>继续看</small>魔法上网工具目录
+          </a>
+        )
+      }
+    </nav>
+  </section>
+</Base>

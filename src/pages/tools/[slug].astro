@@ -1,0 +1,296 @@
+---
+import Base from '../../layouts/Base.astro';
+import Blocks from '../../components/Blocks.astro';
+import PlanTable from '../../components/PlanTable.astro';
+import FaqList from '../../components/FaqList.astro';
+import Disclosure from '../../components/Disclosure.astro';
+import { getAirports, type Airport, type Block } from '../../lib/airports';
+import { CATEGORIES } from '../../config';
+import { AFF_REL, cnDate, entryLabel, toolUrl, yuan } from '../../lib/format';
+import { abs, faqLd, toolArticleLd } from '../../lib/seo';
+import { toolFaqs } from '../../lib/faq';
+import { getImage } from 'astro:assets';
+import ExtraTest from '../../components/ExtraTest.astro';
+import { extraFigures, latencyFigures } from '../../lib/testImages';
+
+export function getStaticPaths() {
+  return getAirports().map((a) => ({ params: { slug: a.slug }, props: { a } }));
+}
+
+interface Props {
+  a: Airport;
+}
+const { a } = Astro.props;
+const all = getAirports();
+const n = a.shortName;
+
+const prev = all.find((x) => x.rank === a.rank - 1);
+const next = all.find((x) => x.rank === a.rank + 1);
+const related = all
+  .filter((x) => x.slug !== a.slug)
+  .map((x) => ({ x, score: x.categories.filter((c) => a.categories.includes(c)).length }))
+  .sort((p, q) => q.score - p.score || Math.abs(p.x.rank - a.rank) - Math.abs(q.x.rank - a.rank))
+  .slice(0, 4)
+  .map((r) => r.x);
+
+const cats = CATEGORIES.filter((c) => a.categories.includes(c.key));
+const faqs = toolFaqs(a);
+
+const facts: [string, string][] = (
+  [
+    ['最低月付', a.priceFrom !== null ? `${entryLabel(a)}（${a.entryPlan?.name}${a.entryPlan?.traffic ? `，${a.entryPlan.traffic}` : ''}）` : ''],
+    ['节点', a.nodeCount ? `${a.nodeCount} 个${a.regions.length ? `，${a.regions.length} 个地区` : ''}` : ''],
+    ['线路类型', a.lineType],
+    ['协议', a.protocols.join('、')],
+    ['倍率', a.multiplier],
+    ['设备数', a.devices],
+    ['年付小包', a.annualSmall ? `${yuan(a.annualSmall.price)}/年${a.annualSmall.traffic ? `（${a.annualSmall.traffic}）` : ''}` : ''],
+    ['试用', a.trial],
+    ['退款', a.refund],
+  ] as [string, string][]
+).filter(([, v]) => v);
+
+/** 套餐一节：周期套餐用表格展示，其余分组照原样列出 */
+const withoutPeriodic = (blocks: Block[]): Block[] =>
+  blocks
+    .map((b) => (b.type === 'list' ? { ...b, items: b.items.filter((it) => it.key !== '周期套餐') } : b))
+    .filter((b) => !(b.type === 'list' && b.items.length === 0));
+
+// 实测图：延迟实测图按文件名自动匹配，补充测速图在 src/lib/testImages.ts 登记
+const figures = latencyFigures(a.slug);
+const extras = extraFigures(a.slug);
+const ldImages = await Promise.all(
+  [...figures, ...extras.map((e) => e.image)].map(async (img) => abs((await getImage({ src: img, format: 'webp', quality: 88 })).src)),
+);
+
+const title = a.title;
+---
+
+<Base
+  title={title}
+  description={a.description}
+  ogType="article"
+  published={a.updated}
+  modified={a.updated}
+  crumbs={[
+    { name: '魔法上网工具目录', href: '/tools/' },
+    { name: a.name, href: toolUrl(a) },
+  ]}
+  jsonLd={[toolArticleLd(a, ldImages), faqLd(faqs)]}
+>
+  <article class="card prose">
+    <h1>{title}</h1>
+    <p class="meta">
+      <span>编辑排序 第 {a.rank} 位（共 {all.length} 家）</span>
+      <span>更新：<time datetime={a.updated}>{cnDate(a.updated)}</time></span>
+      <span>作者：魔法上网编辑部</span>
+    </p>
+
+    <Disclosure brand={n} />
+
+    {a.lead.map((p) => <p class="lead">{p}</p>)}
+
+    <dl class="hero-facts">
+      {
+        facts.map(([k, v]) => (
+          <div>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))
+      }
+      {
+        a.coupon.code && (
+          <div>
+            <dt>优惠码{a.coupon.discount && `（${a.coupon.discount.replace(/（.*$/, '')}）`}</dt>
+            <dd>
+              <span class="code-chip">{a.coupon.code}</span>{' '}
+              <button type="button" class="copy" data-code={a.coupon.code}>
+                复制
+              </button>
+            </dd>
+          </div>
+        )
+      }
+    </dl>
+
+    <div class="cta-row">
+      <a class="btn" href={a.affiliateUrl} target="_blank" rel={AFF_REL}>前往{n}官网</a>
+      <a class="btn btn-ghost" href="#plans">看套餐价格</a>
+      <a class="btn btn-ghost" href="#speedtest">看实测数据</a>
+    </div>
+    <span class="aff-hint">「前往官网」为推广链接。价格与优惠以官网结算页为准。</span>
+
+    <nav class="toc" aria-label="本页目录" style="margin-top:16px">
+      <p class="toc-title">本页目录</p>
+      <ol>
+        {a.brandIntro.length > 0 && <li><a href="#brand">{n}品牌介绍</a></li>}
+        {a.sections.map((s) => <li><a href={`#${s.key}`}>{s.title}</a></li>)}
+        <li><a href="#faq">{n}常见问题</a></li>
+      </ol>
+    </nav>
+
+    <p class="meta">
+      <span>资料核实：{a.verifyNote}</span>
+    </p>
+
+    {
+      a.brandIntro.length > 0 && (
+        <section>
+          <h2 id="brand">{a.tagline || `${n}品牌介绍`}</h2>
+          <p class="meta">
+            <span>以下品牌介绍、使命与口号整理自品牌方公开资料，属于品牌自述，不代表本站评价。</span>
+          </p>
+          <Blocks blocks={a.brandIntro} affiliateUrl={a.affiliateUrl} brand={n} idPrefix="brand" />
+        </section>
+      )
+    }
+
+    {
+      a.sections.map((s) => (
+        <section>
+          <h2 id={s.key}>{s.title}</h2>
+          {s.key === 'plans' && a.plans.length > 0 ? (
+            <>
+              <PlanTable plans={a.plans} brand={n} updated={a.updated} />
+              <Blocks blocks={withoutPeriodic(s.blocks)} affiliateUrl={a.affiliateUrl} brand={n} idPrefix={s.key} />
+            </>
+          ) : s.key === 'speedtest' && a.testPending ? (
+            <>
+              <p>
+                <span class="tag tag-muted">待观察实测中</span>
+              </p>
+              <p>
+                资料库暂未收录{n}的实测数据。在取得实测之前，本站不对它的速度和稳定性下结论；如果想了解实际表现，建议先购买最短周期的套餐，在晚高峰（20:00–23:00）自己试用几天。
+              </p>
+              <p>
+                想知道实测数据应该怎么读，可以看<a href="/wiki/read-speed-test/">《怎么看懂节点测速图》</a>；已有实测的品牌见<a href="/speedtest/">实测数据汇总</a>。
+              </p>
+            </>
+          ) : (
+            <Blocks
+              blocks={s.blocks}
+              affiliateUrl={a.affiliateUrl}
+              brand={n}
+              idPrefix={s.key}
+              figures={s.key === 'speedtest' ? figures : []}
+            />
+          )}
+          {s.key === 'speedtest' && extras.length > 0 && (
+            <>
+              {extras.map((f, i) => (
+                <ExtraTest figure={f} id={`speedtest-extra-${i + 1}`} />
+              ))}
+            </>
+          )}
+          {s.key === 'coupon' && (
+            <p>
+              其他品牌的优惠码见<a href="/coupons/">魔法上网工具优惠码汇总</a>。
+            </p>
+          )}
+          {s.key === 'nodes' && (
+            <p>
+              不清楚 IEPL、IPLC、BGP 的含义？参见<a href="/wiki/iepl-iplc-bgp/">《IEPL、IPLC、BGP 与中转：线路类型的区别》</a>。
+            </p>
+          )}
+          {s.key === 'clients' && (
+            <p>
+              第三方客户端的导入步骤见<a href="/wiki/clash-subscription/">《Clash / Mihomo 订阅导入教程》</a>。
+            </p>
+          )}
+        </section>
+      ))
+    }
+
+    <section>
+      <h2 id="faq">{n}常见问题</h2>
+      <FaqList faqs={faqs} />
+    </section>
+
+    {
+      cats.length > 0 && (
+        <p class="meta" style="margin-top:18px">
+          <span>所属分类：</span>
+          {cats.map((c) => (
+            <a class="tag" href={`/category/${c.slug}/`}>
+              {c.name}
+            </a>
+          ))}
+        </p>
+      )
+    }
+  </article>
+
+  <section class="card">
+    <h2 class="section-title">相近的魔法上网工具</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">工具</th>
+            <th scope="col" class="num">最低月付</th>
+            <th scope="col">线路</th>
+            <th scope="col">定位</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            related.map((x) => (
+              <tr>
+                <td class="nowrap">
+                  <a href={toolUrl(x)}>{x.shortName}测评</a>
+                </td>
+                <td class="num">{entryLabel(x)}</td>
+                <td class="nowrap">{x.lineTags.join(' / ') || '—'}</td>
+                <td>{x.position}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <nav class="pager" aria-label="上一家 / 下一家">
+      {
+        prev ? (
+          <a href={toolUrl(prev)}>
+            <small>上一家（第 {prev.rank} 位）</small>
+            {prev.name}
+          </a>
+        ) : (
+          <a href="/tools/">
+            <small>返回</small>魔法上网工具目录
+          </a>
+        )
+      }
+      {
+        next ? (
+          <a href={toolUrl(next)}>
+            <small>下一家（第 {next.rank} 位）</small>
+            {next.name}
+          </a>
+        ) : (
+          <a href="/compare/">
+            <small>继续看</small>套餐价格对比
+          </a>
+        )
+      }
+    </nav>
+  </section>
+
+  <section class="widget" slot="sidebar">
+    <h2 class="widget-title">{n}速览</h2>
+    <div class="widget-body">
+      <ul>
+        <li>最低月付 <span>{entryLabel(a)}</span></li>
+        {a.nodeCount && <li>节点 <span>{a.nodeCount} 个</span></li>}
+        {a.lineTags.length > 0 && <li>线路 <span>{a.lineTags.join(' / ')}</span></li>}
+        {a.coupon.code && <li>优惠码 <span class="code-chip">{a.coupon.code}</span></li>}
+        <li>资料核对 <span>{a.updated}</span></li>
+      </ul>
+      <p style="margin-top:10px">
+        <a class="btn" style="display:block" href={a.affiliateUrl} target="_blank" rel={AFF_REL}>前往{n}官网</a>
+        <span class="aff-hint">推广链接 · 价格以结算页为准</span>
+      </p>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,57 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getGuides, guideUrl, ymd } from '../../lib/guides';
+import { itemListLd } from '../../lib/seo';
+import { cnDate } from '../../lib/format';
+
+const guides = await getGuides();
+const topics = ['入门', '线路与协议', '客户端', '套餐与购买', '测速与排障'] as const;
+const title = '魔法上网知识百科：上网工具的原理、线路、协议与使用教程';
+const description = `魔法上网知识百科共 ${guides.length} 篇文章，从「魔法上网是什么」讲起，解释 IEPL/IPLC 专线、常见协议、Clash 订阅导入、流量倍率、测速读图与防骗要点，帮助你看懂并选对上网工具。`;
+---
+
+<Base
+  title={title}
+  description={description}
+  crumbs={[{ name: '知识百科', href: '/wiki/' }]}
+  jsonLd={[
+    itemListLd(
+      '魔法上网知识百科',
+      '/wiki/',
+      guides.map((g) => ({ name: g.data.title, href: guideUrl(g) })),
+    ),
+  ]}
+>
+  <section class="card prose">
+    <h1>{title}</h1>
+    <p class="lead">
+      看懂名词，才看得懂价格表。这里的文章不推荐具体品牌，只解释魔法上网工具背后的概念和通用操作方法：线路为什么分 IEPL 和 IPLC、协议之间差在哪、倍率怎么算、测速图怎么读。读完再去看<a
+        href="/tools/">工具目录</a
+      >和<a href="/compare/">价格对比</a>，会更容易判断哪家适合自己。
+    </p>
+  </section>
+
+  {
+    topics.map((topic) => {
+      const list = guides.filter((g) => g.data.topic === topic);
+      return (
+        list.length > 0 && (
+          <section class="card">
+            <h2 class="section-title">{topic}</h2>
+            <ul class="post-grid">
+              {list.map((g) => (
+                <li>
+                  <a class="post" href={guideUrl(g)}>
+                    <b>{g.data.title}</b>
+                    <span>{g.data.description}</span>
+                    <span>更新：{cnDate(ymd(g.data.updatedDate ?? g.data.pubDate))}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      );
+    })
+  }
+</Base>

@@ -1,0 +1,106 @@
+---
+import Base from '../layouts/Base.astro';
+import { getAirports, getUpdated } from '../lib/airports';
+import { cnDate } from '../lib/format';
+
+const airports = getAirports();
+const updated = getUpdated();
+const count = (label: string) => airports.filter((a) => a.tests.some((t) => t.label === label)).length;
+const latency = count('宽带节点实测图');
+const ownerSpeed = count('站长实测');
+const brand = airports.filter((a) => a.tests.some((t) => t.label.startsWith('品牌方'))).length;
+const pending = airports.filter((a) => a.testPending).length;
+
+const title = '资料与评测方法：本站的数据从哪里来、怎么用';
+const description = '说明魔法上网的资料来源与核对方式：价格与品牌资料如何核实、四类实测数据分别代表什么、每 GB 单价等数字如何计算，以及这些数据的局限。';
+---
+
+<Base title={title} description={description} crumbs={[{ name: '资料与评测方法', href: '/methodology/' }]}>
+  <article class="card prose">
+    <h1>{title}</h1>
+    <p class="lead">
+      本站的工具目录、价格对比、优惠码和实测汇总，全部由同一份资料库生成。这一页说明资料库里的每一类数据是怎么来的、能说明什么、不能说明什么。
+    </p>
+
+    <h2 id="database">资料库</h2>
+    <ul>
+      <li>资料库目前收录 {airports.length} 家上网工具，最近一次整体核对日期是 <b>{cnDate(updated)}</b>。</li>
+      <li>每个测评页的「资料核实」一行写明了该品牌的核对依据（站长核实数据、品牌资料表等）和核对日期。</li>
+      <li>网站页面由资料库自动生成：同一个数字在测评页、对比表和汇总页里保持一致，不存在手工誊抄造成的出入。</li>
+    </ul>
+
+    <h2 id="facts">价格与套餐资料</h2>
+    <p>
+      套餐名称、流量、各付款周期的价格、优惠码、付款方式、退款与试用政策等，按资料库原样展示。价格均为未使用优惠码的人民币原价。资料库没有注明的项目，页面上显示「—」或「未注明」，不做推测。
+    </p>
+
+    <h2 id="tests">四类实测数据</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">类型</th>
+            <th scope="col">来源</th>
+            <th scope="col">测的是什么</th>
+            <th scope="col" class="num">品牌数</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">宽带节点实测图</th>
+            <td>站长提供的客户端测试截图，由本站整理成表</td>
+            <td>客户端显示的各节点延迟（ms）、响应与超时数量；不含带宽</td>
+            <td class="num">{latency}</td>
+          </tr>
+          <tr>
+            <th scope="row">站长实测</th>
+            <td>站长使用 IPCheck.ing 等工具实测</td>
+            <td>单个节点的下载 / 上传带宽、延迟、抖动，部分含视频播放与服务连通性</td>
+            <td class="num">{ownerSpeed}</td>
+          </tr>
+          <tr>
+            <th scope="row">品牌方提供测速</th>
+            <td>品牌方提供，本站未复测</td>
+            <td>多为测速机器人在高带宽测试线路上测得的节点速度与延迟</td>
+            <td class="num">{brand}</td>
+          </tr>
+          <tr>
+            <th scope="row">待观察实测中</th>
+            <td>—</td>
+            <td>暂无任何实测数据</td>
+            <td class="num">{pending}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="limits">这些数据的局限</h2>
+    <ul>
+      <li><b>单次测试。</b>每组数据只对应一个时间点、一个网络环境，不代表长期表现，也不代表所有运营商和地区。</li>
+      <li><b>时段不同。</b>各品牌的延迟实测分别在凌晨、早间、午间、下午、傍晚、晚高峰等不同时段进行，不宜横向比较。</li>
+      <li><b>延迟不等于速度。</b>客户端显示的节点延迟不是下载速度，也不等同于真实的跨境往返时延。</li>
+      <li><b>测试环境未独立核实。</b>延迟实测根据截图整理，测试地点只注明「中国」，未注明省市与运营商。</li>
+      <li><b>品牌方数据偏乐观。</b>品牌方测速使用的测试线路带宽远高于家庭宽带，读数反映的是节点带宽上限。</li>
+      <li><b>线路类型未逐条验证。</b>IEPL、IPLC 等线路说明来自品牌资料与站长核实数据，节点名称中带有相关字样不等于独立核验过的线路类型。</li>
+    </ul>
+
+    <h2 id="computed">本站的计算值</h2>
+    <ul>
+      <li><b>最低月付：</b>有月付价格的周期套餐中最便宜的一档。标注为限时开放的活动档不计入，单月试用包和月付小包计入并注明档位名称。</li>
+      <li><b>每 GB 单价：</b>最低月付 ÷ 该档位每月流量，保留三位小数。</li>
+      <li><b>分类：</b>「IEPL 专线」「IPLC 专线」按线路说明与品牌定位中是否出现对应字样归类；「大流量」指周期套餐最高档 ≥ 1000 GB/月；「月付 ¥20 以内」指最低月付 ≤ ¥20。</li>
+    </ul>
+
+    <h2 id="ranking">关于排序</h2>
+    <p>
+      目录中的「编辑排序」沿用资料库给出的顺序，是编辑的推荐顺序，属于主观判断，没有公开的打分公式，也不是测速名次。本站与所有收录品牌存在推广合作关系，详见<a href="/disclosure/">利益关系披露</a>。
+    </p>
+
+    <h2 id="update">更新方式</h2>
+    <p>资料库更新后，全站页面会重新生成，页面顶部的「资料库更新」日期随之变化。两次核对之间品牌方可能调整价格和套餐，请以官网结算页为准。</p>
+
+    <p class="more">
+      相关页面：<a href="/speedtest/">实测数据汇总</a> · <a href="/wiki/read-speed-test/">怎么看懂节点测速图</a> · <a href="/about/">关于本站</a>
+    </p>
+  </article>
+</Base>

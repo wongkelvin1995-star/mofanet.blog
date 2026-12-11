@@ -1,0 +1,127 @@
+---
+import Base from '../layouts/Base.astro';
+import Disclosure from '../components/Disclosure.astro';
+import FaqList from '../components/FaqList.astro';
+import { getAirports, getUpdated } from '../lib/airports';
+import { AFF_REL, cnDate, toolUrl } from '../lib/format';
+import { faqLd, itemListLd } from '../lib/seo';
+
+const airports = getAirports().filter((a) => a.coupon.code);
+const updated = getUpdated();
+const withDiscount = airports.filter((a) => a.coupon.discount);
+const newOnly = airports.filter((a) => /新用户|首单/.test(a.coupon.limit));
+
+const title = `魔法上网工具优惠码汇总：${airports.length} 家上网工具折扣码`;
+const description = `汇总 ${airports.length} 家魔法上网工具的优惠码、折扣比例、适用套餐与使用限制，一键复制。优惠码信息于 ${updated} 核对，是否生效以官网结算页为准。`;
+
+const restriction = (a: (typeof airports)[number]) =>
+  [a.coupon.excludes && `不适用：${a.coupon.excludes}`, a.coupon.limit, a.coupon.stack].filter(Boolean).join('；');
+
+const faqs = [
+  {
+    q: '魔法上网工具的优惠码在哪里填？',
+    a: '注册并选好套餐后，在结算（下单）页面找到「优惠码」输入栏，填入优惠码并确认，页面上的应付金额变化后再付款。如果金额没有变化，说明这个优惠码不适用于当前套餐或付款周期。',
+  },
+  {
+    q: '优惠码用不了是什么原因？',
+    a: `常见原因有三种：一是套餐不在适用范围内，年付小包、不限时流量包和定制线路大多不参加优惠；二是有身份限制，资料库里有 ${newOnly.length} 家的优惠码写明仅限新用户或首单；三是优惠活动已调整。遇到这种情况请以结算页为准，或咨询该品牌客服。`,
+  },
+  {
+    q: '为什么有的优惠码没有写折扣？',
+    a: `本页只列资料库里核对过的信息。${airports.length} 家中有 ${withDiscount.length} 家注明了折扣比例，其余品牌只提供了优惠码本身，具体能优惠多少需要在结算页填入后查看，本站不做猜测。`,
+  },
+  {
+    q: '网上流传的「1 折码」「免费码」可信吗？',
+    a: '需要警惕。多个品牌在资料中明确提醒，宣称超低折扣或全场免费的信息并非官方发布，往往是仿冒站点或账号倒卖。请只在官网结算页使用优惠码，不要向任何人提供账号密码。',
+  },
+];
+---
+
+<Base
+  title={title}
+  description={description}
+  crumbs={[{ name: '优惠码汇总', href: '/coupons/' }]}
+  jsonLd={[
+    itemListLd(
+      '魔法上网工具优惠码汇总',
+      '/coupons/',
+      airports.map((a) => ({ name: `${a.shortName}优惠码`, href: `${toolUrl(a)}#coupon` })),
+    ),
+    faqLd(faqs),
+  ]}
+>
+  <section class="card prose">
+    <h1>{title}</h1>
+    <p class="meta">
+      <span>资料核对：<time datetime={updated}>{cnDate(updated)}</time></span>
+      <span>共 {airports.length} 个优惠码</span>
+    </p>
+    <p class="lead">
+      下表整理了资料库里每一家上网工具的优惠码。{withDiscount.length} 家注明了折扣比例，{newOnly.length} 家限新用户或首单使用。优惠码都要在官网结算页填写，折扣是否生效、实付多少，以结算页显示为准。
+    </p>
+    <Disclosure />
+
+    <h2 id="table">优惠码一览表</h2>
+    <div class="table-scroll">
+      <table>
+        <caption>「适用套餐」「限制」两列为资料库原文；空白表示资料库未注明。</caption>
+        <thead>
+          <tr>
+            <th scope="col">工具</th>
+            <th scope="col">优惠码</th>
+            <th scope="col">折扣</th>
+            <th scope="col">适用套餐</th>
+            <th scope="col">限制</th>
+            <th scope="col">官网</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            airports.map((a) => (
+              <tr id={a.slug}>
+                <td class="nowrap">
+                  <a href={`${toolUrl(a)}#coupon`}>
+                    <strong>{a.shortName}</strong>
+                  </a>
+                </td>
+                <td class="nowrap">
+                  <span class="code-chip">{a.coupon.code}</span>{' '}
+                  <button type="button" class="copy" data-code={a.coupon.code}>
+                    复制
+                  </button>
+                </td>
+                <td>{a.coupon.discount || '未注明'}</td>
+                <td>{a.coupon.applies || '—'}</td>
+                <td>{restriction(a) || '—'}</td>
+                <td class="nowrap">
+                  <a href={a.affiliateUrl} target="_blank" rel={AFF_REL}>
+                    前往官网<span class="sr-only">（{a.shortName}，推广链接）</span>
+                  </a>
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="how-to-use">优惠码使用步骤</h2>
+    <ol>
+      <li>从上表进入对应品牌的官网并注册账号。</li>
+      <li>选择套餐和付款周期。第一次购买建议先选月付或最小的档位试用。</li>
+      <li>在结算页的优惠码栏填入优惠码，确认应付金额已经变化。</li>
+      <li>付款后下载官方客户端登录，在晚高峰多用几天，满意后再考虑长周期。</li>
+    </ol>
+
+    <h2 id="notice">使用优惠码前要知道的事</h2>
+    <ul>
+      <li>优惠码通常只对周期套餐有效，年付小包、不限时流量包、独享或定制线路大多不参加。</li>
+      <li>「新用户专享」「首单专享」的优惠码每个账号一般只能用一次，续费时可能无法再用。</li>
+      <li>有的品牌本身提供季付、年付折扣，能否与优惠码叠加各家不同，以结算页为准。</li>
+      <li>折扣大不等于总价低，可以配合<a href="/compare/">套餐价格对比</a>一起看。</li>
+    </ul>
+
+    <h2 id="faq">优惠码常见问题</h2>
+    <FaqList faqs={faqs} />
+  </section>
+</Base>

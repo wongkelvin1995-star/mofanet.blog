@@ -1,0 +1,18 @@
+---
+import type { Faq } from '../lib/seo';
+interface Props {
+  faqs: Faq[];
+}
+const { faqs } = Astro.props;
+---
+
+<div class="faq">
+  {
+    faqs.map((f, i) => (
+      <details open={i === 0}>
+        <summary>{f.q}</summary>
+        <p class="answer">{f.a}</p>
+      </details>
+    ))
+  }
+</div>

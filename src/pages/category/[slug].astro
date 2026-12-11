@@ -1,0 +1,107 @@
+---
+import Base from '../../layouts/Base.astro';
+import ToolTable from '../../components/ToolTable.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import Disclosure from '../../components/Disclosure.astro';
+import { getAirports, getUpdated } from '../../lib/airports';
+import { CATEGORIES, type CategoryDef } from '../../config';
+import { cnDate, toolUrl } from '../../lib/format';
+import { itemListLd } from '../../lib/seo';
+import { getGuides, guideUrl } from '../../lib/guides';
+
+export function getStaticPaths() {
+  return CATEGORIES.map((c) => ({ params: { slug: c.slug }, props: { c } }));
+}
+
+interface Props {
+  c: CategoryDef;
+}
+const { c } = Astro.props;
+const updated = getUpdated();
+const all = getAirports();
+const airports = all.filter((a) => a.categories.includes(c.key));
+const guides = (await getGuides()).filter((g) => c.guides.includes(g.id));
+const others = CATEGORIES.filter((x) => x.key !== c.key);
+const path = `/category/${c.slug}/`;
+
+const cols =
+  c.key === 'tested'
+    ? (['rank', 'name', 'price', 'nodes', 'line', 'test', 'coupon'] as const)
+    : c.key === 'big-traffic'
+      ? (['rank', 'name', 'max', 'price', 'traffic', 'line', 'coupon'] as const)
+      : (['rank', 'name', 'price', 'traffic', 'perGB', 'nodes', 'line', 'coupon'] as const);
+---
+
+<Base
+  title={`${c.heading}（${airports.length} 家）`}
+  description={c.description}
+  crumbs={[
+    { name: '魔法上网工具目录', href: '/tools/' },
+    { name: c.name, href: path },
+  ]}
+  jsonLd={[
+    itemListLd(
+      c.heading,
+      path,
+      airports.map((a) => ({ name: a.name, href: toolUrl(a) })),
+    ),
+  ]}
+>
+  <section class="card prose">
+    <h1>{c.heading}</h1>
+    <p class="meta">
+      <span>共 {airports.length} 家（资料库收录 {all.length} 家）</span>
+      <span>资料核对：<time datetime={updated}>{cnDate(updated)}</time></span>
+    </p>
+    {c.intro.map((p, i) => <p class={i === 0 ? 'lead' : undefined}>{p}</p>)}
+    <Disclosure />
+
+    <h2 id="table">{c.name}工具对比表</h2>
+    <ToolTable
+      airports={airports}
+      cols={[...cols]}
+      caption="点击表头可排序。最低月付为未使用优惠码的原价；每 GB 单价 = 最低月付 ÷ 该档每月流量，为本站计算值。"
+    />
+  </section>
+
+  <section aria-label={`${c.name}工具列表`}>
+    <h2 class="section-title" style="margin-top:0">逐家看：{c.name}</h2>
+    <ol class="tool-list">
+      {airports.map((a) => <ToolCard airport={a} level="h3" />)}
+    </ol>
+  </section>
+
+  {
+    guides.length > 0 && (
+      <section class="card">
+        <h2 class="section-title">延伸阅读</h2>
+        <ul class="post-grid">
+          {guides.map((g) => (
+            <li>
+              <a class="post" href={guideUrl(g)}>
+                <b>{g.data.title}</b>
+                <span>{g.data.description}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="card">
+    <h2 class="section-title">其他分类</h2>
+    <ul class="cat-grid">
+      {
+        others.map((x) => (
+          <li>
+            <a href={`/category/${x.slug}/`}>
+              <b>{x.short}</b>
+              <span>{all.filter((a) => a.categories.includes(x.key)).length} 家</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Base>

@@ -1,0 +1,216 @@
+---
+import '../styles/global.css';
+import { SITE, NAV } from '../config';
+import { abs, breadcrumbLd, type Crumb } from '../lib/seo';
+import { getUpdated, getAirports } from '../lib/airports';
+import { cnDate, isoDate } from '../lib/format';
+import Sidebar from '../components/Sidebar.astro';
+
+interface Props {
+  /** 页面标题（不含站名，布局会自动加后缀）；首页传 fullTitle */
+  title: string;
+  fullTitle?: string;
+  description: string;
+  /** 面包屑（不含首页，布局自动补上） */
+  crumbs?: Crumb[];
+  ogType?: 'website' | 'article';
+  published?: string;
+  modified?: string;
+  jsonLd?: Record<string, unknown>[];
+  noindex?: boolean;
+  sidebar?: boolean;
+}
+
+const {
+  title,
+  fullTitle,
+  description,
+  crumbs = [],
+  ogType = 'website',
+  published,
+  modified,
+  jsonLd = [],
+  noindex = false,
+  sidebar = true,
+} = Astro.props;
+
+const path = Astro.url.pathname;
+const canonical = abs(path);
+const pageTitle = fullTitle ?? `${title} - ${SITE.name}`;
+const allCrumbs: Crumb[] = crumbs.length ? [{ name: '首页', href: '/' }, ...crumbs] : [];
+const ld = [...jsonLd, ...(allCrumbs.length ? [breadcrumbLd(allCrumbs)] : [])];
+const dbUpdated = getUpdated();
+const toolCount = getAirports().length;
+const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang={SITE.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-snippet:-1, max-image-preview:large'} />
+    <meta http-equiv="content-language" content="zh-cn" />
+    <meta name="author" content={SITE.author} />
+    <meta name="theme-color" content="#12406f" />
+    {SITE.bingVerification && <meta name="msvalidate.01" content={SITE.bingVerification} />}
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content={SITE.locale} />
+    <meta property="og:title" content={fullTitle ?? title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={abs(SITE.ogImage)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    {published && <meta property="article:published_time" content={isoDate(published)} />}
+    {modified && <meta property="article:modified_time" content={isoDate(modified)} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle ?? title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={abs(SITE.ogImage)} />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.name} RSS`} href="/rss.xml" />
+
+    {ld.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到正文</a>
+
+    <div class="topbar">
+      <div class="wrap">
+        <span>资料库更新：{cnDate(dbUpdated)} · 收录 {toolCount} 家上网工具</span>
+        <span>本站含推广链接，<a href="/disclosure/">查看利益关系披露</a></span>
+      </div>
+    </div>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/" aria-label={`${SITE.name}首页`}>
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <rect width="40" height="40" rx="6" fill="#12406f"></rect>
+            <path d="M8 27V13h4l8 9 8-9h4v14h-4.4v-7.6L20 27l-7.6-7.6V27z" fill="#fff"></path>
+            <circle cx="31" cy="9" r="3" fill="#f2b34b"></circle>
+          </svg>
+          <span>
+            <span class="brand-name">{SITE.name}</span>
+            <span class="brand-tagline">{SITE.tagline}</span>
+          </span>
+        </a>
+      </div>
+    </header>
+
+    <nav class="site-nav" aria-label="主导航">
+      <ul>
+        {
+          NAV.map((item) => (
+            <li>
+              <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <div class:list={['wrap', 'layout', { full: !sidebar }]}>
+      <main class="main" id="main">
+        {
+          allCrumbs.length > 0 && (
+            <nav class="crumbs" aria-label="面包屑导航">
+              <ol>
+                {allCrumbs.map((c, i) => (
+                  <li>{i === allCrumbs.length - 1 ? <span aria-current="page">{c.name}</span> : <a href={c.href}>{c.name}</a>}</li>
+                ))}
+              </ol>
+            </nav>
+          )
+        }
+        <slot />
+      </main>
+      {
+        sidebar && (
+          <aside class="sidebar" aria-label="侧栏">
+            <slot name="sidebar" />
+            <Sidebar />
+          </aside>
+        )
+      }
+    </div>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-grid">
+          <div class="footer-about">
+            <h2>{SITE.name}</h2>
+            <p>
+              {SITE.tagline}。本站以第三方编辑视角整理魔法上网工具的公开资料与实测数据，站内指向各品牌官网的链接均为推广链接，详见<a
+                href="/disclosure/">利益关系披露</a
+              >。
+            </p>
+          </div>
+          <div>
+            <h2>上网工具</h2>
+            <ul>
+              <li><a href="/tools/">魔法上网工具目录</a></li>
+              <li><a href="/compare/">套餐价格对比</a></li>
+              <li><a href="/coupons/">优惠码汇总</a></li>
+              <li><a href="/speedtest/">实测数据汇总</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>知识百科</h2>
+            <ul>
+              <li><a href="/wiki/what-is-mofa-shangwang/">魔法上网是什么</a></li>
+              <li><a href="/wiki/how-to-choose/">上网工具怎么选</a></li>
+              <li><a href="/wiki/iepl-iplc-bgp/">专线类型区别</a></li>
+              <li><a href="/wiki/glossary/">术语表</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>关于</h2>
+            <ul>
+              <li><a href="/about/">关于本站</a></li>
+              <li><a href="/methodology/">资料与评测方法</a></li>
+              <li><a href="/disclosure/">利益关系披露</a></li>
+              <li><a href="/privacy/">隐私说明</a></li>
+              <li><a href="/sitemap/">网站地图</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="footer-legal">
+          <p>
+            价格、套餐与优惠信息以 {cnDate(dbUpdated)}核对的资料为准，可能随时变动，请以各品牌官网结算页为准。实测数据只代表当次测试环境，不构成对速度或可用性的保证。
+          </p>
+          <p>本站内容仅供网络技术学习与信息参考，请遵守您所在国家和地区的法律法规，合理、合法地使用网络服务。</p>
+          <p>© {year} {SITE.name}（mofanet.blog）</p>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      // 优惠码「复制」按钮：渐进增强，脚本失效时优惠码仍可手动选中复制
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('button.copy');
+        if (!btn || !navigator.clipboard) return;
+        navigator.clipboard.writeText(btn.getAttribute('data-code') || '').then(function () {
+          var old = btn.textContent;
+          btn.textContent = '已复制';
+          setTimeout(function () {
+            btn.textContent = old;
+          }, 1500);
+        });
+      });
+    </script>
+  </body>
+</html>

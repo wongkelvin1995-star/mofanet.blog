@@ -1,0 +1,130 @@
+---
+/**
+ * 紧凑对比表：分类页、价格对比页、首页都用它，列可按需选择。
+ * 表头可点击排序（渐进增强：无脚本时就是一张普通表格）。
+ */
+import type { Airport } from '../lib/airports';
+import { AFF_REL, gb, testLabel, toolUrl, yuan } from '../lib/format';
+
+type Col = 'rank' | 'name' | 'price' | 'traffic' | 'perGB' | 'max' | 'nodes' | 'line' | 'annual' | 'coupon' | 'test' | 'go';
+
+interface Props {
+  airports: Airport[];
+  cols?: Col[];
+  caption?: string;
+}
+
+const { airports, cols = ['rank', 'name', 'price', 'traffic', 'nodes', 'line', 'coupon'], caption } = Astro.props;
+const has = (c: Col) => cols.includes(c);
+const nodeNum = (a: Airport) => parseInt(a.nodeCount, 10) || 0;
+---
+
+<div class="table-scroll">
+  <table class="sortable">
+    {caption && <caption>{caption}</caption>}
+    <thead>
+      <tr>
+        {has('rank') && <th scope="col" data-sort="num" aria-sort="ascending">排序</th>}
+        {has('name') && <th scope="col">工具</th>}
+        {has('price') && <th scope="col" class="num" data-sort="num">最低月付</th>}
+        {has('traffic') && <th scope="col" class="num" data-sort="num">该档流量</th>}
+        {has('perGB') && <th scope="col" class="num" data-sort="num">每 GB 单价</th>}
+        {has('max') && <th scope="col" class="num" data-sort="num">最高档流量</th>}
+        {has('nodes') && <th scope="col" class="num" data-sort="num">节点</th>}
+        {has('line') && <th scope="col">线路</th>}
+        {has('annual') && <th scope="col" class="num" data-sort="num">年付小包</th>}
+        {has('coupon') && <th scope="col">优惠码</th>}
+        {has('test') && <th scope="col">实测数据</th>}
+        {has('go') && <th scope="col">官网</th>}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        airports.map((a) => (
+          <tr>
+            {has('rank') && (
+              <td class="num" data-v={a.rank}>
+                {String(a.rank).padStart(2, '0')}
+              </td>
+            )}
+            {has('name') && (
+              <td class="nowrap">
+                <a href={toolUrl(a)}>
+                  <strong>{a.shortName}</strong>
+                </a>
+              </td>
+            )}
+            {has('price') && (
+              <td class="num" data-v={a.priceFrom ?? 9999}>
+                {yuan(a.priceFrom)}
+              </td>
+            )}
+            {has('traffic') && (
+              <td class="num" data-v={a.entryPlan?.trafficGB ?? 0}>
+                {gb(a.entryPlan?.trafficGB)}
+              </td>
+            )}
+            {has('perGB') && (
+              <td class="num" data-v={a.perGB ?? 9999}>
+                {a.perGB !== null ? `¥${a.perGB.toFixed(3)}` : '—'}
+              </td>
+            )}
+            {has('max') && (
+              <td class="num" data-v={a.maxTrafficGB ?? 0}>
+                {gb(a.maxTrafficGB)}
+              </td>
+            )}
+            {has('nodes') && (
+              <td class="num" data-v={nodeNum(a)}>
+                {a.nodeCount || '—'}
+              </td>
+            )}
+            {has('line') && <td class="nowrap">{a.lineTags.join(' / ') || '—'}</td>}
+            {has('annual') && (
+              <td class="num" data-v={a.annualSmall?.price ?? 9999}>
+                {a.annualSmall ? `${yuan(a.annualSmall.price)}/年` : '—'}
+              </td>
+            )}
+            {has('coupon') && <td class="nowrap">{a.coupon.code ? <span class="code-chip">{a.coupon.code}</span> : '—'}</td>}
+            {has('test') && <td class="nowrap">{testLabel(a)}</td>}
+            {has('go') && (
+              <td class="nowrap">
+                <a href={a.affiliateUrl} target="_blank" rel={AFF_REL}>
+                  前往官网<span class="sr-only">（{a.shortName}，推广链接）</span>
+                </a>
+              </td>
+            )}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<script is:inline>
+  (function () {
+    if (window.__sortableReady) return;
+    window.__sortableReady = true;
+    document.addEventListener('click', function (e) {
+      var th = e.target.closest && e.target.closest('table.sortable th[data-sort]');
+      if (!th) return;
+      var table = th.closest('table');
+      var idx = Array.prototype.indexOf.call(th.parentNode.children, th);
+      var asc = th.getAttribute('aria-sort') !== 'ascending';
+      Array.prototype.forEach.call(th.parentNode.children, function (el) {
+        el.removeAttribute('aria-sort');
+      });
+      th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+      var body = table.tBodies[0];
+      var rows = Array.prototype.slice.call(body.rows);
+      rows.sort(function (a, b) {
+        var x = parseFloat(a.cells[idx].getAttribute('data-v')) || 0;
+        var y = parseFloat(b.cells[idx].getAttribute('data-v')) || 0;
+        return asc ? x - y : y - x;
+      });
+      rows.forEach(function (r) {
+        body.appendChild(r);
+      });
+    });
+  })();
+</script>

@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import { getAirports } from '../lib/airports';
+import { CATEGORIES } from '../config';
+import { toolUrl } from '../lib/format';
+import { getGuides, guideUrl } from '../lib/guides';
+
+const airports = getAirports();
+const guides = await getGuides();
+const title = '网站地图';
+const description = `魔法上网网站地图：列出全站页面，包括 ${airports.length} 家魔法上网工具测评、分类页、价格对比、优惠码、实测数据与 ${guides.length} 篇知识百科文章。`;
+---
+
+<Base title={title} description={description} crumbs={[{ name: '网站地图', href: '/sitemap/' }]} sidebar={false}>
+  <article class="card prose">
+    <h1>{title}</h1>
+    <p>这里列出本站的全部页面。供搜索引擎使用的 XML 版本在 <a href="/sitemap-index.xml">sitemap-index.xml</a>。</p>
+
+    <h2>主要栏目</h2>
+    <ul>
+      <li><a href="/">首页</a></li>
+      <li><a href="/tools/">魔法上网工具目录</a></li>
+      <li><a href="/compare/">套餐价格对比</a></li>
+      <li><a href="/coupons/">优惠码汇总</a></li>
+      <li><a href="/speedtest/">实测数据汇总</a></li>
+      <li><a href="/wiki/">知识百科</a></li>
+    </ul>
+
+    <h2>工具分类</h2>
+    <ul>
+      {CATEGORIES.map((c) => <li><a href={`/category/${c.slug}/`}>{c.heading}</a></li>)}
+    </ul>
+
+    <h2>上网工具测评（{airports.length} 家）</h2>
+    <ul style="columns:2;column-gap:28px">
+      {airports.map((a) => <li><a href={toolUrl(a)}>{a.name}测评</a></li>)}
+    </ul>
+
+    <h2>知识百科（{guides.length} 篇）</h2>
+    <ul>
+      {guides.map((g) => <li><a href={guideUrl(g)}>{g.data.title}</a></li>)}
+    </ul>
+
+    <h2>关于</h2>
+    <ul>
+      <li><a href="/about/">关于本站</a></li>
+      <li><a href="/methodology/">资料与评测方法</a></li>
+      <li><a href="/disclosure/">利益关系披露</a></li>
+      <li><a href="/privacy/">隐私说明</a></li>
+    </ul>
+  </article>
+</Base>

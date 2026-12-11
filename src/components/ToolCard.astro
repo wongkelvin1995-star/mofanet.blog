@@ -1,0 +1,67 @@
+---
+import type { Airport } from '../lib/airports';
+import { CATEGORIES } from '../config';
+import { AFF_REL, entryLabel, testLabel, toolUrl } from '../lib/format';
+
+interface Props {
+  airport: Airport;
+  /** 标题层级：目录页用 h2，嵌在别的小节里用 h3 */
+  level?: 'h2' | 'h3';
+}
+const { airport: a, level = 'h2' } = Astro.props;
+const H = level;
+const cats = CATEGORIES.filter((c) => a.categories.includes(c.key));
+const search = [a.name, a.shortName, a.enName, a.alias, a.slug, a.coupon.code].filter(Boolean).join(' ').toLowerCase();
+---
+
+<li class="tool-card" data-cats={a.categories.join(' ')} data-search={search}>
+  <div class="tool-head">
+    <span class="tool-rank" title="编辑排序">{String(a.rank).padStart(2, '0')}</span>
+    <H class="tool-name"><a href={toolUrl(a)}>{a.name}</a></H>
+    {a.enName && <span class="tool-en">{a.enName}</span>}
+  </div>
+  {a.position && <p class="tool-desc">{a.position}</p>}
+  <dl class="facts">
+    <div>
+      <dt>最低月付</dt>
+      <dd>{entryLabel(a)}{a.entryPlan?.traffic && <span style="font-weight:400"> · {a.entryPlan.traffic.replace('/月', '')}</span>}</dd>
+    </div>
+    <div>
+      <dt>节点</dt>
+      <dd>{a.nodeCount ? `${a.nodeCount} 个` : '—'}{a.regions.length > 0 && <span style="font-weight:400"> · {a.regions.length} 个地区</span>}</dd>
+    </div>
+    <div>
+      <dt>线路</dt>
+      <dd>{a.lineTags.join(' / ') || '—'}</dd>
+    </div>
+    <div>
+      <dt>实测数据</dt>
+      <dd>{testLabel(a)}</dd>
+    </div>
+  </dl>
+  {
+    cats.length > 0 && (
+      <div class="tool-tags">
+        {cats.map((c) => (
+          <a class="tag" href={`/category/${c.slug}/`}>
+            {c.name}
+          </a>
+        ))}
+      </div>
+    )
+  }
+  <div class="tool-actions">
+    <a class="btn btn-ghost btn-sm" href={toolUrl(a)}>查看{a.shortName}测评</a>
+    <a class="btn btn-sm" href={a.affiliateUrl} target="_blank" rel={AFF_REL}>前往官网<span class="sr-only">（{a.shortName}，推广链接）</span></a>
+    {
+      a.coupon.code && (
+        <span>
+          <span class="code-chip">{a.coupon.code}</span>{' '}
+          <button type="button" class="copy" data-code={a.coupon.code}>
+            复制
+          </button>
+        </span>
+      )
+    }
+  </div>
+</li>

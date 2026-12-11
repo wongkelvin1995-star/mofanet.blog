@@ -1,0 +1,24 @@
+---
+interface Props {
+  /** value 为 null 表示该地区没有读数（例如唯一的节点超时），只显示文字、不画条 */
+  rows: { label: string; value: number | null; text?: string }[];
+  caption: string;
+}
+const { rows, caption } = Astro.props;
+const max = Math.max(...rows.map((r) => r.value ?? 0), 1);
+---
+
+<figure class="bars">
+  <figcaption>{caption}</figcaption>
+  {
+    rows.map((r) => (
+      <div class="bar-row">
+        <span>{r.label}</span>
+        <span class="bar-track" aria-hidden="true">
+          {r.value !== null && <span class="bar-fill" style={`width:${Math.max(2, Math.round((r.value / max) * 100))}%`} />}
+        </span>
+        <span class="bar-val">{r.value !== null ? (r.text ?? `${r.value} ms`) : '无读数'}</span>
+      </div>
+    ))
+  }
+</figure>

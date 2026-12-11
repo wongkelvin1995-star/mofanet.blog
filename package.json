@@ -1,0 +1,21 @@
+{
+  "name": "mofanet-blog",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "description": "魔法上网 —— 魔法上网工具知识百科与网络服务研究综合门户（Astro + TypeScript + SSG）",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check:data": "node scripts/check-data.mjs",
+    "check:site": "node scripts/check-site.mjs",
+    "og": "node scripts/make-og.mjs",
+    "indexnow": "node scripts/indexnow.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.7",
+    "astro": "^7.5.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,35 @@
+---
+/**
+ * 测速图：自动输出多种宽度的 WebP（srcset），带宽高属性避免布局跳动，懒加载；
+ * 点击图片在新标签页打开大图。
+ */
+import type { ImageMetadata } from 'astro';
+import { Image, getImage } from 'astro:assets';
+
+interface Props {
+  image: ImageMetadata;
+  alt: string;
+  caption: string;
+  /** 首屏以外的图片保持懒加载（默认） */
+  eager?: boolean;
+}
+
+const { image, alt, caption, eager = false } = Astro.props;
+const full = await getImage({ src: image, format: 'webp', quality: 88 });
+const widths = [480, 800, 1200, image.width].filter((w, i, arr) => w <= image.width && arr.indexOf(w) === i);
+---
+
+<figure class="test-figure">
+  <a href={full.src} target="_blank" rel="noopener" title="点击查看大图">
+    <Image
+      src={image}
+      alt={alt}
+      widths={widths}
+      sizes="(min-width: 960px) 780px, 100vw"
+      quality={82}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+    />
+  </a>
+  <figcaption>{caption}<span class="zoom-hint">点击图片可查看大图</span></figcaption>
+</figure>

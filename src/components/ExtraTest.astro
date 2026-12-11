@@ -1,0 +1,54 @@
+---
+/**
+ * 补充测速图：资料库正文里没有对应文字、在 src/lib/testImages.ts 里登记的图片。
+ * 图片下方附上从图中转录的数据表和说明。
+ */
+import type { ExtraFigure } from '../lib/testImages';
+import TestFigure from './TestFigure.astro';
+
+interface Props {
+  figure: ExtraFigure;
+  id: string;
+  /** 汇总页上在标题前加品牌名并链接到测评页 */
+  brand?: { name: string; href: string };
+}
+const { figure: f, id, brand } = Astro.props;
+---
+
+<h3 class="test-head" id={id}>
+  {brand && <a href={brand.href}>{brand.name}</a>}
+  {f.label}
+  <small>{f.when}</small>
+  <span class="tag tag-ok">{f.source}</span>
+</h3>
+<TestFigure image={f.image} alt={f.alt} caption={f.caption} />
+{
+  f.table && (
+    <div class="table-scroll">
+      <table>
+        <caption>数据转录自上图</caption>
+        <thead>
+          <tr>
+            {f.table.head.map((h, k) => (
+              <th scope="col" class={k > 1 ? 'num' : undefined}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {f.table.rows.map((r) => (
+            <tr>
+              {r.map((c, k) => (
+                <td class={k > 1 ? 'num' : undefined}>{c}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+<ul>
+  {f.notes.map((n) => <li>{n}</li>)}
+</ul>

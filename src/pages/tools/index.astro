@@ -1,0 +1,148 @@
+---
+import Base from '../../layouts/Base.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import Disclosure from '../../components/Disclosure.astro';
+import FaqList from '../../components/FaqList.astro';
+import { getAirports, getUpdated } from '../../lib/airports';
+import { CATEGORIES } from '../../config';
+import { cnDate, median, toolUrl, yuan } from '../../lib/format';
+import { faqLd, itemListLd } from '../../lib/seo';
+
+const airports = getAirports();
+const updated = getUpdated();
+const prices = airports.map((a) => a.priceFrom).filter((n): n is number => n !== null);
+const minPrice = Math.min(...prices);
+const maxPrice = Math.max(...prices);
+const medPrice = median(prices);
+const pending = airports.filter((a) => a.testPending).length;
+
+const title = `魔法上网工具目录：${airports.length} 家上网工具资料与测评`;
+const description = `魔法上网工具目录收录 ${airports.length} 家上网工具，逐家整理最低月付、节点数量、线路类型、优惠码与实测情况，可按 IEPL/IPLC 专线、价格、流量等特点筛选。资料核对日期 ${updated}。`;
+
+const faqs = [
+  {
+    q: '魔法上网工具目录里的排序是怎么来的？',
+    a: '目录按编辑排序排列，这是本站编辑给出的推荐顺序，属于主观判断，不是测速名次，也不代表排在后面的工具一定更差。本站与目录中的全部品牌存在推广合作关系，详见利益关系披露页。',
+  },
+  {
+    q: '这些上网工具的价格大概在什么范围？',
+    a: `按 ${cnDate(updated)}核对的资料，${airports.length} 家工具的最低月付从 ${yuan(minPrice)} 到 ${yuan(maxPrice)} 不等，中位数是 ${yuan(medPrice)}。这是未使用优惠码的原价，个别品牌的最低价对应的是小流量包或单月试用包。`,
+  },
+  {
+    q: '目录里的资料多久更新一次？',
+    a: `目录中的价格和品牌资料来自同一份资料库，最近一次整体核对是在 ${cnDate(updated)}。各品牌随时可能调价或调整套餐，下单前请以官网结算页显示的内容为准。`,
+  },
+  {
+    q: '「待观察实测中」是什么意思？',
+    a: `表示资料库里暂时没有这家工具的实测数据（目前有 ${pending} 家）。本站不会为没有数据的工具编写速度结论，只列出已核对的价格和套餐资料。`,
+  },
+];
+---
+
+<Base
+  title={title}
+  description={description}
+  crumbs={[{ name: '魔法上网工具目录', href: '/tools/' }]}
+  jsonLd={[
+    itemListLd(
+      '魔法上网工具目录',
+      '/tools/',
+      airports.map((a) => ({ name: a.name, href: toolUrl(a) })),
+    ),
+    faqLd(faqs),
+  ]}
+>
+  <section class="card prose">
+    <h1>{title}</h1>
+    <p class="meta">
+      <span>资料核对：<time datetime={updated}>{cnDate(updated)}</time></span>
+      <span>收录 {airports.length} 家</span>
+    </p>
+    <p class="lead">
+      这里是本站收录的全部魔法上网工具。每一家都有独立的测评页，包含套餐价格表、线路与节点、客户端用法、优惠码，以及资料库里已有的实测数据。想直接比较价格，可以去<a
+        href="/compare/">套餐价格对比</a
+      >；只想找优惠码，看<a href="/coupons/">优惠码汇总</a>。
+    </p>
+    <Disclosure />
+  </section>
+
+  <section aria-label="工具列表">
+    <div class="filter" id="tool-filter" hidden>
+      <label class="sr-only" for="tool-q">按名称或优惠码搜索</label>
+      <input id="tool-q" type="search" placeholder="输入名称搜索，例如：灵动云" autocomplete="off" />
+      <span class="filter-count" id="tool-count" aria-live="polite">共 {airports.length} 家</span>
+      <div class="chips" role="group" aria-label="按特点筛选">
+        <button type="button" class="chip" data-cat="" aria-pressed="true">全部</button>
+        {
+          CATEGORIES.map((c) => (
+            <button type="button" class="chip" data-cat={c.key} aria-pressed="false">
+              {c.name}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <ol class="tool-list" id="tool-list">
+      {airports.map((a) => <ToolCard airport={a} />)}
+    </ol>
+    <p class="note" id="tool-empty" hidden>没有符合条件的工具，换个关键词或筛选条件试试。</p>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">按特点浏览上网工具</h2>
+    <ul class="cat-grid">
+      {
+        CATEGORIES.map((c) => (
+          <li>
+            <a href={`/category/${c.slug}/`}>
+              <b>{c.short}</b>
+              <span>{airports.filter((a) => a.categories.includes(c.key)).length} 家 · {c.description.slice(0, 34)}…</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">关于这份目录的常见问题</h2>
+    <FaqList faqs={faqs} />
+  </section>
+
+  <script is:inline>
+    (function () {
+      var box = document.getElementById('tool-filter');
+      var list = document.getElementById('tool-list');
+      if (!box || !list) return;
+      box.hidden = false;
+      var q = document.getElementById('tool-q');
+      var count = document.getElementById('tool-count');
+      var empty = document.getElementById('tool-empty');
+      var cards = Array.prototype.slice.call(list.children);
+      var cat = '';
+      function apply() {
+        var kw = q.value.trim().toLowerCase();
+        var shown = 0;
+        cards.forEach(function (li) {
+          var okCat = !cat || (' ' + li.getAttribute('data-cats') + ' ').indexOf(' ' + cat + ' ') !== -1;
+          var okKw = !kw || li.getAttribute('data-search').indexOf(kw) !== -1;
+          li.hidden = !(okCat && okKw);
+          if (!li.hidden) shown++;
+        });
+        count.textContent = '共 ' + shown + ' 家';
+        empty.hidden = shown !== 0;
+      }
+      q.addEventListener('input', apply);
+      box.addEventListener('click', function (e) {
+        var chip = e.target.closest && e.target.closest('.chip');
+        if (!chip) return;
+        cat = chip.getAttribute('data-cat');
+        Array.prototype.forEach.call(box.querySelectorAll('.chip'), function (c) {
+          c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
+        });
+        apply();
+      });
+    })();
+  </script>
+</Base>

@@ -1,0 +1,165 @@
+---
+import Base from '../layouts/Base.astro';
+import ToolTable from '../components/ToolTable.astro';
+import FaqList from '../components/FaqList.astro';
+import Disclosure from '../components/Disclosure.astro';
+import { getAirports, getUpdated } from '../lib/airports';
+import { CATEGORIES, SITE } from '../config';
+import { cnDate, median, yuan } from '../lib/format';
+import { faqLd, organizationLd, websiteLd } from '../lib/seo';
+import { getGuides, guideUrl } from '../lib/guides';
+
+const airports = getAirports();
+const updated = getUpdated();
+const guides = await getGuides();
+const prices = airports.map((a) => a.priceFrom).filter((n): n is number => n !== null);
+const minPrice = Math.min(...prices);
+const maxPrice = Math.max(...prices);
+const tested = airports.filter((a) => a.hasOwnerTest).length;
+const pending = airports.filter((a) => a.testPending).length;
+const iepl = airports.filter((a) => a.lineTags.includes('IEPL')).length;
+const iplc = airports.filter((a) => a.lineTags.includes('IPLC')).length;
+
+const faqs = [
+  {
+    q: '魔法上网是什么意思？',
+    a: '「魔法上网」是中文网络里的一种通俗说法，指借助代理、加密隧道等网络工具，改善访问海外网站和服务时的连接质量。实现它的软件和服务统称为魔法上网工具，常见形态是「客户端 + 节点订阅服务」的组合。使用时请遵守所在地的法律法规。',
+  },
+  {
+    q: '魔法上网工具有哪些类型？',
+    a: '大致分三类：一是提供多地区节点的订阅服务，业内俗称「机场」，本站目录收录的就是这一类；二是负责连接和分流的客户端软件，例如 Clash 系列和各品牌的官方客户端；三是用户自己在服务器上搭建的代理。三者的门槛、成本和稳定性各不相同。',
+  },
+  {
+    q: '上网工具一般多少钱？',
+    a: `以本站资料库为例，${airports.length} 家上网工具的最低月付在 ${yuan(minPrice)}–${yuan(maxPrice)} 之间，中位数为 ${yuan(median(prices))}，对应每月几十到两百 GB 的流量。此外多数品牌还有年付小包和不限时流量包。以上是 ${cnDate(updated)}核对的原价。`,
+  },
+  {
+    q: '本站的排序和推荐是否受推广关系影响？',
+    a: '本站与收录的全部品牌存在推广合作关系，站内指向官网的链接均为推广链接。排序是编辑给出的推荐顺序，属于主观判断，不是测速名次。为了让读者能自行判断，本站把价格、线路、限制条款和实测数据的来源都如实列出，没有数据的地方标注「待观察」。',
+  },
+  {
+    q: '站内的实测数据可信吗？',
+    a: `实测数据分为站长实测和品牌方提供两种来源，页面上逐条标注。目前 ${tested} 家有站长实测，${pending} 家还没有任何实测。所有数据都只代表当次测试的环境，不构成对长期速度或可用性的保证。`,
+  },
+];
+---
+
+<Base title={SITE.name} fullTitle={SITE.title} description={SITE.description} jsonLd={[websiteLd(), organizationLd(), faqLd(faqs)]}>
+  <section class="card home-hero prose">
+    <h1>魔法上网：魔法上网工具知识百科与上网工具研究门户</h1>
+    <p class="lead"><strong>探索魔法上网工具、网络连接知识与高性价比机场，发现适合不同设备及使用需求的上网方案。</strong></p>
+    <p>魔法上网是一份专注于魔法上网工具、科学上网知识、机场推荐及网络连接服务研究的中文博客。本站围绕套餐价格、节点线路、网络稳定性、IP质量、客户端兼容性及服务政策等多个维度，持续整理不同上网工具与机场品牌的核心资料，为具有不同网络使用需求的读者提供选购参考。</p>
+    <p>对于正在寻找魔法上网工具、<a href="/category/budget/">便宜梯子</a>、高性价比机场或适合长期使用的网络服务的读者，本站通过品牌资料整理、套餐价格对比、流量成本分析及<a href="/wiki/iepl-iplc-bgp/">网络线路知识</a>，帮助读者了解不同服务之间的实际差异，根据自身预算及使用场景选择合适的上网工具。</p>
+    <p>在客户端知识方面，本站关注 <a href="/wiki/clash-subscription/">Clash</a>、Shadowrocket 小火箭、Nextin 及各类品牌专属客户端，整理 Windows、macOS、Android、iOS 和 Linux 等操作系统的软件兼容性、下载渠道、订阅权限及相关使用知识。</p>
+    <p>无论您是关注日常网络连接、海外影音、AI人工智能工具、远程办公，还是希望进一步了解魔法梯子、<a href="/category/iepl/">专线机场</a>及出口IP质量，都可以通过本站的<a href="/tools/">魔法上网工具目录</a>、机场品牌档案、<a href="/compare/">套餐价格对比</a>及<a href="/wiki/">原创知识百科</a>，获取具有实际参考价值的信息。</p>
+    <p>本站以真实品牌资料、可追溯的<a href="/speedtest/">网络测试记录</a>及原创知识内容为基础，明确区分品牌方提供的数据与本站实际测试结果，持续完善魔法上网知识体系，帮助读者更加清晰地认识网络工具及相关服务。</p>
+    <p class="hero-close"><strong>魔法上网，不只是寻找上网工具，更是了解网络、比较服务与选择适合自己的连接方式。</strong></p>
+    <Disclosure />
+    <div class="stat-row">
+      <div class="stat"><b>{airports.length} 家</b><span>已收录上网工具</span></div>
+      <div class="stat"><b>{yuan(minPrice)}–{yuan(maxPrice)}</b><span>最低月付区间</span></div>
+      <div class="stat"><b>{tested} 家</b><span>附站长实测数据</span></div>
+      <div class="stat"><b>{updated}</b><span>资料最近核对</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">魔法上网工具 · 编辑排序前 10</h2>
+    <ToolTable
+      airports={airports.slice(0, 10)}
+      cols={['rank', 'name', 'price', 'traffic', 'nodes', 'line', 'test']}
+      caption="排序为编辑推荐顺序，不是测速名次。最低月付为未使用优惠码的原价。"
+    />
+    <p class="more">
+      <a href="/tools/">查看全部 {airports.length} 家魔法上网工具 »</a>
+    </p>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">常用入口</h2>
+    <ul class="cat-grid">
+      <li>
+        <a href="/compare/">
+          <b>套餐价格对比</b>
+          <span>{airports.length} 家的最低月付、每 GB 单价、年付小包放在一张可排序的表里。</span>
+        </a>
+      </li>
+      <li>
+        <a href="/coupons/">
+          <b>优惠码汇总</b>
+          <span>每家的优惠码、折扣、适用套餐与限制，一键复制。</span>
+        </a>
+      </li>
+      <li>
+        <a href="/speedtest/">
+          <b>实测数据汇总</b>
+          <span>节点延迟实测与带宽测速，逐条标明来源和测试时间。</span>
+        </a>
+      </li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">按特点找上网工具</h2>
+    <ul class="cat-grid">
+      {
+        CATEGORIES.map((c) => (
+          <li>
+            <a href={`/category/${c.slug}/`}>
+              <b>{c.short}</b>
+              <span>{airports.filter((a) => a.categories.includes(c.key)).length} 家</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="card prose">
+    <h2 class="section-title">魔法上网是什么？</h2>
+    <p>
+      「魔法上网」指借助代理、加密隧道等技术改善跨境网络连接的做法，实现它的软件和服务就是魔法上网工具。日常所说的上网工具通常由两部分组成：一个负责连接和分流的<strong>客户端</strong>，以及一份提供多地区<strong>节点</strong>的订阅服务。
+    </p>
+    <p>
+      挑选上网工具时最常遇到的几个概念——IEPL / IPLC 专线、协议、倍率、流量重置——决定了价格差异的大部分来源。资料库里的 {airports.length} 家工具中，有 {iepl} 家的线路说明出现 IEPL，{iplc} 家出现 IPLC。这些名词是什么意思、对使用体验有什么影响，可以从下面的百科文章读起。
+    </p>
+    <p class="more">
+      <a href="/wiki/what-is-mofa-shangwang/">阅读《魔法上网是什么》全文 »</a>
+    </p>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">魔法上网知识百科</h2>
+    <ul class="post-grid">
+      {
+        guides.slice(0, 8).map((g) => (
+          <li>
+            <a class="post" href={guideUrl(g)}>
+              <b>{g.data.title}</b>
+              <span>{g.data.description}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="more"><a href="/wiki/">全部 {guides.length} 篇百科文章 »</a></p>
+  </section>
+
+  <section class="card prose">
+    <h2 class="section-title">本站怎样整理资料</h2>
+    <ul>
+      <li><b>价格与品牌资料：</b>来自站长核实数据与品牌资料表，最近一次整体核对在 {cnDate(updated)}，每个测评页都注明核对依据。</li>
+      <li><b>实测数据：</b>区分「站长实测」和「品牌方提供」，逐条标注来源、时间和测试条件；没有数据的品牌标为「待观察实测中」。</li>
+      <li><b>计算值：</b>每 GB 单价等数字由本站根据原价计算，页面上都注明了算法。</li>
+      <li><b>推广关系：</b>所有官网链接均为推广链接，并以 <code>rel="sponsored"</code> 标注。</li>
+    </ul>
+    <p class="more">
+      <a href="/methodology/">资料与评测方法 »</a>　<a href="/disclosure/">利益关系披露 »</a>
+    </p>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">魔法上网常见问题</h2>
+    <FaqList faqs={faqs} />
+  </section>
+</Base>

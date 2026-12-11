@@ -1,0 +1,168 @@
+---
+import Base from '../layouts/Base.astro';
+import ToolTable from '../components/ToolTable.astro';
+import Disclosure from '../components/Disclosure.astro';
+import FaqList from '../components/FaqList.astro';
+import { getAirports, getUpdated } from '../lib/airports';
+import { cnDate, gb, median, toolUrl, yuan } from '../lib/format';
+import { faqLd, itemListLd } from '../lib/seo';
+
+const airports = getAirports();
+const updated = getUpdated();
+
+const priced = airports.filter((a) => a.priceFrom !== null);
+const prices = priced.map((a) => a.priceFrom as number);
+const cheapest = [...priced].sort((a, b) => (a.priceFrom as number) - (b.priceFrom as number)).slice(0, 5);
+const withPerGB = airports.filter((a) => a.perGB !== null);
+const bestPerGB = [...withPerGB].sort((a, b) => (a.perGB as number) - (b.perGB as number)).slice(0, 5);
+const biggest = [...airports].filter((a) => a.maxTrafficGB !== null).sort((a, b) => (b.maxTrafficGB as number) - (a.maxTrafficGB as number)).slice(0, 5);
+const annual = airports.filter((a) => a.annualSmall);
+const annualPrices = annual.map((a) => a.annualSmall!.price);
+
+const title = `魔法上网工具价格对比：${airports.length} 家套餐月付与每 GB 单价`;
+const description = `把 ${airports.length} 家魔法上网工具的最低月付、对应流量、每 GB 单价、最高档流量和年付小包放在一张表里对比，可按任意一列排序。价格为 ${updated} 核对的原价。`;
+
+const faqs = [
+  {
+    q: '哪家魔法上网工具最便宜？',
+    a: `只看最低月付，目前最低的是${cheapest[0].shortName}（${yuan(cheapest[0].priceFrom)}/月，${gb(cheapest[0].entryPlan?.trafficGB)}）。但最低价往往对应小流量档，按每 GB 单价算最低的是${bestPerGB[0].shortName}（约 ¥${bestPerGB[0].perGB!.toFixed(3)}/GB）。价格便宜不代表线路或速度更好，请结合测评页的线路和实测信息一起看。`,
+  },
+  {
+    q: '每 GB 单价是怎么算的？',
+    a: '每 GB 单价 = 最低月付 ÷ 该档位的每月流量，按未使用优惠码的月付原价计算，是本站的计算值而不是品牌方的报价。选择季付、年付或使用优惠码后，实际单价会更低。',
+  },
+  {
+    q: '年付小包是什么？值得买吗？',
+    a: `年付小包是按年付费、每月给一小份流量的套餐，资料库里有 ${annual.length} 家提供，价格在 ${yuan(Math.min(...annualPrices))}–${yuan(Math.max(...annualPrices))}/年之间。它适合流量需求小、想把成本压到最低的用户；缺点是一次付一年，如果中途线路质量变差，损失的是整年费用，多数品牌的优惠码也不适用于年付小包。`,
+  },
+  {
+    q: '表里的价格会变吗？',
+    a: `会。表中数据是 ${cnDate(updated)}核对的结果，品牌方随时可能调价、下架或新增套餐，实际价格请以官网结算页为准。`,
+  },
+];
+---
+
+<Base
+  title={title}
+  description={description}
+  crumbs={[{ name: '套餐价格对比', href: '/compare/' }]}
+  jsonLd={[
+    itemListLd(
+      '魔法上网工具价格对比',
+      '/compare/',
+      airports.map((a) => ({ name: a.name, href: toolUrl(a) })),
+    ),
+    faqLd(faqs),
+  ]}
+>
+  <section class="card prose">
+    <h1>{title}</h1>
+    <p class="meta">
+      <span>资料核对：<time datetime={updated}>{cnDate(updated)}</time></span>
+      <span>价格单位：人民币</span>
+    </p>
+    <p class="lead">
+      这张表把资料库里 {airports.length} 家上网工具的入门价格放在一起比较。{airports.length} 家的最低月付在 {yuan(Math.min(...prices))}–{yuan(Math.max(...prices))} 之间，中位数 {yuan(median(prices))}。点击表头可以按价格、流量或每 GB 单价排序。
+    </p>
+    <Disclosure />
+
+    <h2 id="table">全部工具价格对比表</h2>
+    <ToolTable
+      airports={airports}
+      cols={['rank', 'name', 'price', 'traffic', 'perGB', 'max', 'annual', 'nodes', 'line', 'coupon']}
+      caption="最低月付：有月付价的周期套餐中最便宜的一档（不含限时开放的活动档）。每 GB 单价 = 最低月付 ÷ 该档每月流量，为本站计算值。均为未使用优惠码的原价。"
+    />
+
+    <h2 id="how-to-read">怎么读这张表</h2>
+    <ul>
+      <li><b>最低月付</b>是进入门槛，不是「最划算」。有的品牌最低档只有 50–70 GB，有的是 150–200 GB，要和「该档流量」一起看。</li>
+      <li><b>每 GB 单价</b>把价格和流量折成了同一个量纲，适合比较「同样的钱能买多少流量」。但它没有考虑线路质量、带宽和高峰期表现。</li>
+      <li><b>最高档流量</b>反映这家工具能不能满足多设备、大流量的需求；需要 1 TB 以上可以直接看<a href="/category/big-traffic/">大流量套餐</a>分类。</li>
+      <li><b>年付小包</b>是另一条价格线，通常比周期套餐便宜很多，但流量少、要一次付整年。</li>
+      <li>表里没有体现的差别——线路类型的具体搭配、倍率、设备数限制、退款政策——都写在各自的测评页里。</li>
+    </ul>
+
+    <h2 id="lowest">最低月付最低的 5 家</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">工具</th>
+            <th scope="col" class="num">最低月付</th>
+            <th scope="col">对应档位</th>
+            <th scope="col" class="num">流量</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            cheapest.map((a) => (
+              <tr>
+                <td><a href={toolUrl(a)}>{a.shortName}</a></td>
+                <td class="num">{yuan(a.priceFrom)}</td>
+                <td>{a.entryPlan?.name}{a.entryPlan?.note && `（${a.entryPlan.note}）`}</td>
+                <td class="num">{gb(a.entryPlan?.trafficGB)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="per-gb">每 GB 单价最低的 5 家</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">工具</th>
+            <th scope="col" class="num">每 GB 单价</th>
+            <th scope="col" class="num">最低月付</th>
+            <th scope="col" class="num">流量</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            bestPerGB.map((a) => (
+              <tr>
+                <td><a href={toolUrl(a)}>{a.shortName}</a></td>
+                <td class="num">¥{a.perGB!.toFixed(3)}</td>
+                <td class="num">{yuan(a.priceFrom)}</td>
+                <td class="num">{gb(a.entryPlan?.trafficGB)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>按入门档计算。多数品牌档位越高，每 GB 单价越低，具体见各测评页的完整价格表。</p>
+
+    <h2 id="max-traffic">单档流量最大的 5 家</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">工具</th>
+            <th scope="col" class="num">最高档每月流量</th>
+            <th scope="col">线路</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            biggest.map((a) => (
+              <tr>
+                <td><a href={toolUrl(a)}>{a.shortName}</a></td>
+                <td class="num">{gb(a.maxTrafficGB)}</td>
+                <td>{a.lineTags.join(' / ') || '—'}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="faq">价格对比常见问题</h2>
+    <FaqList faqs={faqs} />
+    <p style="margin-top:14px">
+      还不确定该按什么标准选？可以读<a href="/wiki/how-to-choose/">《魔法上网工具怎么选》</a>和<a href="/wiki/payment-cycle/">《月付、年付还是不限时流量包》</a>。
+    </p>
+  </section>
+</Base>

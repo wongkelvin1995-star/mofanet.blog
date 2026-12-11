@@ -1,0 +1,165 @@
+---
+/**
+ * 把资料库解析出的内容块渲染成语义化 HTML。
+ * 所有文字都来自资料库原文，这里只负责排版，不增删内容。
+ */
+import type { ImageMetadata } from 'astro';
+import type { Block, ListItem } from '../lib/airports';
+import { inline, AFF_REL } from '../lib/format';
+import LatencyBars from './LatencyBars.astro';
+import TestFigure from './TestFigure.astro';
+
+interface Props {
+  blocks: Block[];
+  affiliateUrl?: string;
+  brand?: string;
+  /** 给【…】小标题生成锚点时使用的前缀 */
+  idPrefix?: string;
+  /** 实测图：按顺序对应内容里的每一段「图片说明：……」 */
+  figures?: ImageMetadata[];
+}
+
+const { blocks, affiliateUrl = '', brand = '', idPrefix = 'b', figures = [] } = Astro.props;
+const fmt = (s: string) => inline(s, affiliateUrl);
+
+const SOURCE_NOTE: Record<string, string> = {
+  宽带节点实测图: '来源：站长提供的测试截图',
+  站长实测: '来源：站长实测',
+  品牌方提供测速: '来源：品牌方提供，未经本站复测',
+  品牌方提供连通性检测: '来源：品牌方提供，未经本站复测',
+};
+
+const CAPTION_PREFIX = '图片说明：';
+
+// 把图片配到对应的「图片说明」段落上；同一组实测里有了真实图片，就不再重复画 CSS 条形图
+const figureAt = new Map<number, ImageMetadata>();
+const segmentOf: number[] = [];
+const segmentsWithFigure = new Set<number>();
+let segment = 0;
+let used = 0;
+blocks.forEach((b, i) => {
+  if (b.type === 'h3') segment++;
+  segmentOf[i] = segment;
+  if (b.type === 'p' && b.text.startsWith(CAPTION_PREFIX)) {
+    const img = figures[used++];
+    if (img) {
+      figureAt.set(i, img);
+      segmentsWithFigure.add(segment);
+    }
+  }
+});
+
+const itemHtml = (it: ListItem): string => {
+  if (it.key === '推广链接' && /^https?:\/\//.test(it.value)) {
+    return `<b>官网入口：</b><a href="${it.value}" target="_blank" rel="${AFF_REL}">前往${brand}官网</a>（推广链接，含本站推广参数）`;
+  }
+  if (it.key === '优惠码' && it.value) {
+    return `<b>优惠码：</b><span class="code-chip">${fmt(it.value)}</span> <button type="button" class="copy" data-code="${it.value.replace(/"/g, '&quot;')}">复制</button>`;
+  }
+  return it.key ? `<b>${fmt(it.key)}：</b>${fmt(it.value)}` : fmt(it.value);
+};
+
+const isLatencyTable = (b: Block) => b.type === 'table' && b.head.includes('平均延迟') && b.head[0] === '地区';
+---
+
+{
+  blocks.map((b, i) => {
+    if (b.type === 'p') {
+      const img = figureAt.get(i);
+      if (img) {
+        const text = b.text.slice(CAPTION_PREFIX.length);
+        return <TestFigure image={img} alt={text} caption={text} />;
+      }
+      return <p set:html={fmt(b.text)} />;
+    }
+    if (b.type === 'h3') {
+      const note = SOURCE_NOTE[b.label];
+      return note ? (
+        <h3 class="test-head" id={`${idPrefix}-${i}`}>
+          {b.label}
+          {b.text && <small>{b.text}</small>}
+          <span class:list={['tag', { 'tag-ok': !b.label.startsWith('品牌方') }]}>{note}</span>
+        </h3>
+      ) : (
+        <h3 id={`${idPrefix}-${i}`}>
+          {b.label}
+          {b.text && ` ${b.text}`}
+        </h3>
+      );
+    }
+    if (b.type === 'h4') return <h4>{b.text}</h4>;
+    if (b.type === 'list')
+      return (
+        <ul>
+          {b.items.map((it) => (
+            <li class="kv">
+              <Fragment set:html={itemHtml(it)} />
+              {it.children.length > 0 && (
+                <ul>
+                  {it.children.map((c) => (
+                    <li class="kv" set:html={itemHtml(c)} />
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      );
+    if (b.type === 'ol')
+      return (
+        <ol>
+          {b.items.map((t) => (
+            <li set:html={fmt(t)} />
+          ))}
+        </ol>
+      );
+    if (b.type === 'titled')
+      return (
+        <dl class="titled">
+          {b.items.map((t) => (
+            <>
+              <dt set:html={fmt(t.title)} />
+              {t.body && <dd set:html={fmt(t.body)} />}
+            </>
+          ))}
+        </dl>
+      );
+    if (b.type === 'table')
+      return (
+        <>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {b.head.map((h, k) => (
+                    <th scope="col" class={k > 0 && isLatencyTable(b) ? 'num' : undefined}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {b.rows.map((r) => (
+                  <tr>
+                    {r.map((c, k) => (
+                      <td class={k > 0 && isLatencyTable(b) ? 'num' : undefined} set:html={fmt(c)} />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {isLatencyTable(b) && !segmentsWithFigure.has(segmentOf[i]) && (
+            <LatencyBars
+              rows={b.rows.map((r) => {
+                const digits = String(r[4] ?? '').replace(/[^\d.]/g, '');
+                return { label: r[0], value: digits ? Number(digits) : null, text: r[4] };
+              })}
+              caption={`${brand}各地区平均延迟（ms，越短越低；数据同上表）`}
+            />
+          )}
+        </>
+      );
+    return null;
+  })
+}

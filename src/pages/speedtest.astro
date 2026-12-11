@@ -1,0 +1,225 @@
+---
+import Base from '../layouts/Base.astro';
+import Blocks from '../components/Blocks.astro';
+import LatencyBars from '../components/LatencyBars.astro';
+import FaqList from '../components/FaqList.astro';
+import { getAirports, getUpdated } from '../lib/airports';
+import { cnDate, toolUrl } from '../lib/format';
+import { faqLd } from '../lib/seo';
+import TestFigure from '../components/TestFigure.astro';
+import ExtraTest from '../components/ExtraTest.astro';
+import { extraFigures, latencyFigures } from '../lib/testImages';
+
+const airports = getAirports();
+const updated = getUpdated();
+
+const latency = airports
+  .flatMap((a) => a.latency.map((t) => ({ a, t })))
+  .sort((x, y) => x.t.slot.localeCompare(y.t.slot));
+const ownerSpeed = airports.flatMap((a) => a.tests.filter((t) => t.label === '站长实测').map((t) => ({ a, t })));
+// 资料库正文之外的补充测速图（登记在 src/lib/testImages.ts）
+const extras = airports.flatMap((a) => extraFigures(a.slug).map((f) => ({ a, f })));
+const ownerSpeedCount = ownerSpeed.length + extras.length;
+/** 某组延迟实测对应的实测图（没有图时返回 undefined，页面改画条形图） */
+const figureOf = (a: (typeof airports)[number], t: (typeof airports)[number]['latency'][number]) => latencyFigures(a.slug)[a.latency.indexOf(t)];
+const brandTests = airports.flatMap((a) => a.tests.filter((t) => t.label.startsWith('品牌方')).map((t) => ({ a, t })));
+const pending = airports.filter((a) => a.testPending);
+const ownerBrands = new Set([...latency, ...ownerSpeed].map((x) => x.a.slug)).size;
+
+const title = '魔法上网工具实测数据汇总：节点延迟与带宽测速';
+const description = `汇总本站全部实测数据与测速图：${latency.length} 组站长提供的节点延迟实测、${ownerSpeedCount} 组站长带宽测速和 ${brandTests.length} 组品牌方提供的测速，逐条标明来源、测试时间与适用范围。`;
+
+const faqs = [
+  {
+    q: '这些实测数据是谁测的？',
+    a: '分两类。「宽带节点实测图」和「站长实测」来自站长：前者是根据站长提供的客户端截图整理的节点延迟，后者是站长用 IPCheck.ing 等工具做的带宽测速。「品牌方提供测速」是品牌方自己提供的结果，本站没有复测，页面上都单独标明。',
+  },
+  {
+    q: '可以用这些数据直接比较哪家更快吗？',
+    a: '不建议。各家的测试时段、网络环境和样本节点都不一样：有的在凌晨低峰测，有的在晚高峰测；延迟读数也不等于下载速度。这些数据适合用来了解某一家在某个时段的大致表现，而不是排出快慢名次。',
+  },
+  {
+    q: '节点延迟低就代表速度快吗？',
+    a: '不一定。客户端显示的延迟反映的是连接响应的快慢，影响网页打开和操作的跟手程度；看视频的清晰度和下载速度主要取决于带宽。延迟实测图里没有测带宽，带宽请看站长测速记录。',
+  },
+  {
+    q: '为什么有些工具没有实测数据？',
+    a: `资料库里有 ${pending.length} 家目前处于「待观察实测中」，也就是还没有取得实测。本站不会为没有数据的品牌编写速度结论，取得实测后会随资料库更新补充。`,
+  },
+];
+---
+
+<Base title={title} description={description} crumbs={[{ name: '实测数据汇总', href: '/speedtest/' }]} jsonLd={[faqLd(faqs)]}>
+  <section class="card prose">
+    <h1>{title}</h1>
+    <p class="meta">
+      <span>资料核对：<time datetime={updated}>{cnDate(updated)}</time></span>
+      <span>{ownerBrands} 家有站长实测</span>
+      <span>{pending.length} 家待观察</span>
+    </p>
+    <p class="lead">
+      这一页把本站所有的实测数据和测速图集中在一起：{latency.length} 组节点延迟实测、{ownerSpeedCount} 组站长带宽测速，以及 {brandTests.length} 组品牌方提供的测速。每一组都标明了来源和测试时间。
+    </p>
+    <p class="note">
+      <strong>阅读前请注意：</strong>每组数据只代表当次测试的时间、网络和节点，不代表所有运营商和地区的长期表现。不同品牌的测试时段和网络环境不同，<strong>不宜直接横向比较</strong>。延迟读数为客户端显示的节点延迟，不等于下载速度。
+    </p>
+
+    <nav class="toc" aria-label="本页目录">
+      <p class="toc-title">本页目录</p>
+      <ol>
+        <li><a href="#latency">节点延迟实测（站长提供）</a></li>
+        <li><a href="#owner-speed">带宽测速（站长实测）</a></li>
+        <li><a href="#brand">品牌方提供的测速</a></li>
+        <li><a href="#pending">待观察实测中的工具</a></li>
+        <li><a href="#faq">常见问题</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="latency">节点延迟实测（站长提供）</h2>
+    <p>
+      以下 {latency.length} 组数据根据站长提供的客户端测试截图整理，测试地点为中国（未注明省市与运营商），按测试时段从早到晚排列。{latency.length} 家分别在一天中不同的时段测试，因此这张表更适合回答「某个时段用哪家有数据可参考」，而不是「谁的延迟最低」。
+    </p>
+    <div class="table-scroll">
+      <table>
+        <caption>平均延迟只统计有读数的节点，不含超时节点。</caption>
+        <thead>
+          <tr>
+            <th scope="col">测试时段（北京时间）</th>
+            <th scope="col">工具</th>
+            <th scope="col" class="num">节点 / 响应</th>
+            <th scope="col" class="num">响应率</th>
+            <th scope="col" class="num">平均延迟</th>
+            <th scope="col" class="num">最低–最高</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            latency.map(({ a, t }) => (
+              <tr>
+                <td class="nowrap">{t.slot || '—'}</td>
+                <td class="nowrap">
+                  <a href={`${toolUrl(a)}#speedtest`}>
+                    <strong>{a.shortName}</strong>
+                  </a>
+                </td>
+                <td class="num">
+                  {t.nodes ?? '—'} / {t.responded ?? '—'}
+                </td>
+                <td class="num">{t.rate || '—'}</td>
+                <td class="num">{t.avgText ? `${t.avgText} ms` : '—'}</td>
+                <td class="num">{t.min !== null && t.max !== null ? `${t.min}–${t.max} ms` : '—'}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    {
+      latency.map(({ a, t }) => (
+        <section>
+          <h3 id={`latency-${a.slug}`}>
+            {t.slot} · {a.shortName}
+          </h3>
+          <p>
+            <b>测试时间：</b>
+            {t.when}
+          </p>
+          <p>
+            <b>结论：</b>
+            {t.conclusion}
+          </p>
+          {figureOf(a, t) ? (
+            <TestFigure image={figureOf(a, t)!} alt={t.caption} caption={t.caption} />
+          ) : (
+            t.regions.length > 0 && (
+              <LatencyBars
+                rows={t.regions.map((r) => ({ label: r.region, value: r.avg, text: r.avgText }))}
+                caption={`${a.shortName}各地区平均延迟（ms）`}
+              />
+            )
+          )}
+          <ul>
+            {t.mainHours && (
+              <li>
+                <b>推荐主力时段：</b>
+                {t.mainHours}
+              </li>
+            )}
+            {t.audience && (
+              <li>
+                <b>图中标注的适合人群：</b>
+                {t.audience}
+              </li>
+            )}
+            {t.advice && (
+              <li>
+                <b>使用建议：</b>
+                {t.advice}
+              </li>
+            )}
+          </ul>
+          <p>
+            逐地区数据、读图要点与数据说明见<a href={`${toolUrl(a)}#speedtest`}>{a.shortName}测评页的实测一节</a>。
+          </p>
+        </section>
+      ))
+    }
+
+    <h2 id="owner-speed">带宽测速（站长实测）</h2>
+    <p>
+      以下 {ownerSpeedCount} 组是站长的带宽测速记录，包含下载、上传、延迟、抖动等读数。单次测速受当时网络、所选节点和测速服务器影响很大，仅供参考。
+    </p>
+    {
+      extras.map(({ a, f }, i) => (
+        <section>
+          <ExtraTest figure={f} id={`extra-${a.slug}-${i + 1}`} brand={{ name: a.shortName, href: `${toolUrl(a)}#speedtest` }} />
+        </section>
+      ))
+    }
+    {
+      ownerSpeed.map(({ a, t }) => (
+        <section>
+          <h3>
+            <a href={`${toolUrl(a)}#speedtest`}>{a.shortName}</a> · {t.when}
+          </h3>
+          <Blocks blocks={t.blocks} affiliateUrl={a.affiliateUrl} brand={a.shortName} idPrefix={`os-${a.slug}`} />
+        </section>
+      ))
+    }
+
+    <h2 id="brand">品牌方提供的测速</h2>
+    <p class="note">
+      <strong>来源说明：</strong>本节 {brandTests.length} 组数据由品牌方提供，本站未做复测。这类测速多在高带宽的测试线路上进行，读数反映的是节点带宽上限，不代表家庭宽带下的日常使用速度。
+    </p>
+    {
+      brandTests.map(({ a, t }) => (
+        <section>
+          <h3>
+            <a href={`${toolUrl(a)}#speedtest`}>{a.shortName}</a> · {t.label} · {t.when}
+          </h3>
+          <Blocks blocks={t.blocks} affiliateUrl={a.affiliateUrl} brand={a.shortName} idPrefix={`bt-${a.slug}`} />
+        </section>
+      ))
+    }
+
+    <h2 id="pending">待观察实测中的工具</h2>
+    <p>以下 {pending.length} 家暂无任何实测数据。本站只列出它们已核对的价格和套餐资料，不对速度与稳定性下结论。</p>
+    <p>
+      {
+        pending.map((a, i) => (
+          <>
+            <a href={toolUrl(a)}>{a.shortName}</a>
+            {i < pending.length - 1 ? '、' : ''}
+          </>
+        ))
+      }
+    </p>
+
+    <h2 id="faq">实测数据常见问题</h2>
+    <FaqList faqs={faqs} />
+    <p style="margin-top:14px">
+      延伸阅读：<a href="/wiki/read-speed-test/">《延迟、带宽、丢包：怎么看懂节点测速图》</a>、<a href="/methodology/">本站的资料与评测方法</a>。
+    </p>
+  </section>
+</Base>
