@@ -10,6 +10,7 @@
     "preview": "astro preview",
     "check:data": "node scripts/check-data.mjs",
     "check:site": "node scripts/check-site.mjs",
+    "readme": "node scripts/make-readme.mjs",
     "og": "node scripts/make-og.mjs",
     "indexnow": "node scripts/indexnow.mjs"
   },

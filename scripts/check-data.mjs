@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadDatabase } from '../src/lib/airports.ts';
+import { currentAirports, renderAirports } from './make-readme.mjs';
 
 const db = loadDatabase();
 console.log(`资料库更新日期：${db.updated}｜共 ${db.airports.length} 家\n`);
@@ -54,5 +55,11 @@ for (const a of db.airports) {
   if (n > a.latency.length) problems.push(`${a.name}: 有 ${n} 张延迟实测图，但资料库只有 ${a.latency.length} 组延迟实测，多出的图不会显示`);
 }
 console.log(`\n测速图：${imgFiles.length} 张，已匹配 ${matched.length} 张`);
+
+// README：机场一览表格是否与资料库一致
+const readmeNow = currentAirports();
+if (readmeNow === null) problems.push('README.md 里找不到机场一览的标记，npm run readme 无法更新表格');
+else if (readmeNow !== renderAirports(db)) problems.push('README.md 的机场一览与资料库不一致，请运行 npm run readme');
+else console.log('README 机场一览：与资料库一致');
 
 console.log(problems.length ? `\n需要留意：\n- ${problems.join('\n- ')}` : '\n全部字段解析正常。');
